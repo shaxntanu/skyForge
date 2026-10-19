@@ -61,6 +61,17 @@ export class FlightGame {
   private readonly camera = new THREE.PerspectiveCamera(63, 1, 0.1, 8000);
   private readonly plane = new THREE.Group();
   private readonly propeller = new THREE.Group();
+  private readonly propellerBlades = new THREE.Group();
+  private readonly propellerDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.9, 16),
+    new THREE.MeshBasicMaterial({
+      color: 0x54737a,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
   private readonly collectibleMeshes: Record<CollectibleTier, THREE.InstancedMesh | null> = {
     common: null,
     rare: null,
@@ -590,7 +601,10 @@ export class FlightGame {
     this.propeller.position.z = 6.05;
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.23, 3.7, 0.2), dark);
     const bladeCross = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.23, 0.2), dark);
-    this.propeller.add(blade, bladeCross);
+    this.propellerBlades.add(blade, bladeCross);
+    this.propellerDisc.position.z = 0.12;
+    this.propellerDisc.visible = false;
+    this.propeller.add(this.propellerBlades, this.propellerDisc);
     this.plane.add(this.propeller);
 
     const pointLight = new THREE.PointLight(0x5fe1d7, 3.5, 26);
@@ -809,11 +823,16 @@ export class FlightGame {
       if (this.elapsed >= 90) this.completeRun();
     }
 
-    this.syncCollectibleInstances();
+    // Freeze pickup motion with the game so a paused frame stays truly static.
+    if (this.active && !this.paused) this.syncCollectibleInstances();
 
     this.plane.position.set(this.x, this.altitude, this.z);
     this.plane.rotation.set(-this.pitch, this.heading, -this.bank);
-    this.propeller.rotation.z += delta * (this.active && !this.paused ? 30 + this.speed * 0.22 : 0);
+    // Two thin crossed blades rotating at flight speed alias into moving screen lines.
+    // Use a stable low-poly blur while flying and retain physical blades at rest.
+    const propellerSpinning = this.active && !this.paused;
+    this.propellerBlades.visible = !propellerSpinning;
+    this.propellerDisc.visible = propellerSpinning;
 
     this.tmpForward.set(Math.sin(this.heading), 0, Math.cos(this.heading));
     this.tmpPosition.copy(this.cameraOffset).applyEuler(this.plane.rotation).add(this.plane.position);

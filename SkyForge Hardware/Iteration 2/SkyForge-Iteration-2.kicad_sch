@@ -1998,7 +1998,7 @@
 						)
 					)
 				)
-				(pin output line
+				(pin power_out line
 					(at 15.24 25.4 180)
 					(length 5.08)
 					(name "3V3"
@@ -2990,7 +2990,7 @@
 	)
 	(wire
 		(pts
-			(xy 182.88 137.16) (xy 182.88 135.89)
+			(xy 182.88 133.35) (xy 182.88 134.62)
 		)
 		(stroke
 			(width 0)
@@ -3010,7 +3010,7 @@
 	)
 	(wire
 		(pts
-			(xy 184.15 134.62) (xy 184.15 133.35)
+			(xy 184.15 134.62) (xy 182.88 134.62)
 		)
 		(stroke
 			(width 0)
@@ -3027,16 +3027,6 @@
 			(type default)
 		)
 		(uuid "4d6f13b2-f6a6-4078-8add-481532865cac")
-	)
-	(wire
-		(pts
-			(xy 182.88 133.35) (xy 184.15 133.35)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4fb28834-2241-4adf-8ba3-263d1c25c49e")
 	)
 	(wire
 		(pts
@@ -4499,7 +4489,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 182.88 135.89 270)
+		(at 182.88 133.35 270)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4508,7 +4498,7 @@
 		(fields_autoplaced yes)
 		(uuid "786ccac4-c0a9-49b5-b037-73aa45b4f148")
 		(property "Reference" "#PWR06"
-			(at 176.53 135.89 0)
+			(at 176.53 133.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4517,7 +4507,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 179.07 135.8899 90)
+			(at 179.07 133.3499 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4526,7 +4516,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 182.88 135.89 0)
+			(at 182.88 133.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4535,7 +4525,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 182.88 135.89 0)
+			(at 182.88 133.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4544,7 +4534,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 182.88 135.89 0)
+			(at 182.88 133.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5457,7 +5447,7 @@
 	)
 	(symbol
 		(lib_id "power:+3.3V")
-		(at 182.88 133.35 90)
+		(at 182.88 137.16 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5466,7 +5456,7 @@
 		(fields_autoplaced yes)
 		(uuid "d6695b18-bc43-4b55-b596-28ce9df1b21f")
 		(property "Reference" "#PWR05"
-			(at 186.69 133.35 0)
+			(at 186.69 137.16 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5475,7 +5465,7 @@
 			)
 		)
 		(property "Value" "+3.3V"
-			(at 179.07 133.3499 90)
+			(at 179.07 137.1599 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5484,7 +5474,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 182.88 133.35 0)
+			(at 182.88 137.16 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5493,7 +5483,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 182.88 133.35 0)
+			(at 182.88 137.16 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5502,7 +5492,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3.3V\""
-			(at 182.88 133.35 0)
+			(at 182.88 137.16 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5541,7 +5531,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "0.96\" SSD1306 OLED"
+		(property "Value" "SSD1306 OLED (GND/VCC/SCL/SDA)"
 			(at 191.77 139.6999 0)
 			(effects
 				(font

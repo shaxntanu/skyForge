@@ -209,7 +209,7 @@ void updateStatusLed() {
   // The RGB LED uses a common-cathode footprint with one 220-ohm resistor per color.
   digitalWrite(Pins::rgbRed, imuReady ? LOW : HIGH);
   digitalWrite(Pins::rgbGreen, imuReady ? HIGH : LOW);
-  digitalWrite(Pins::rgbBlue, HIGH);
+  digitalWrite(Pins::rgbBlue, LOW);
 }
 
 void updateImu(float deltaSeconds) {
