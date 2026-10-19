@@ -1,6 +1,6 @@
 # SkyForge Flight Simulator
 
-A small, static Three.js flight game built for the SkyForge ESP32 controller. The city is generated locally in the browser; it does not request GitHub profiles, accounts, city data, or a backend service.
+A small, static Three.js flight game built for the SkyForge ESP32 controller. The city is generated locally in the browser; it does not request GitHub profiles, accounts, city data, or a backend service. Each 90-second flight has 40 pickups across three rarities, a three-second combo window, a time bonus, and a personal best saved locally on the device.
 
 ## Run locally
 

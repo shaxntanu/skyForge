@@ -3,21 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101a1c" />
+    <meta name="theme-color" content="#0d0d0f" />
     <meta
       name="description"
-      content="Take the SkyForge ESP32 flight controller for a spin above a procedural open-world city."
+      content="Fly the pixel city, collect 40 drops, chain combos, and beat your local best with the SkyForge controller."
     />
-    <title>SkyForge — City Flight</title>
+    <title>SkyForge × Git City — Flight Challenge</title>
   </head>
   <body>
     <div id="app">
-      <div id="world" aria-label="Procedural city flight simulator"></div>
+      <div id="world" aria-label="A pixel-art city at night"></div>
 
       <header class="topbar">
-        <a class="wordmark" href="#home" aria-label="SkyForge home">
-          <span class="mark" aria-hidden="true"><i></i><b></b><i></i></span>
-          <span>SKYFORGE<span class="wordmark-sub">FLIGHT LAB</span></span>
+        <a class="wordmark" href="#home" aria-label="SkyForge Flight Challenge home">
+          <span class="city-mark" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+          <span class="wordmark-type">SKYFORGE<span class="wordmark-sub">FLIGHT CHALLENGE</span></span>
         </a>
         <div class="connection-pill" id="connection-pill">
           <span class="connection-dot"></span>
@@ -31,79 +31,116 @@
       <main>
         <section class="welcome" id="welcome-panel" aria-labelledby="welcome-title">
           <div class="welcome-card">
-            <div class="eyebrow"><span class="eyebrow-line"></span> SKYFORGE / OPEN AIRSPACE</div>
-            <h1 id="welcome-title">The whole city<br /><em>is your runway.</em></h1>
-            <p class="intro-copy">
-              No accounts. No map to download. Just a plane, a new skyline, and the controls you choose.
-            </p>
+            <div class="eyebrow"><span class="eyebrow-line"></span> GIT CITY / FREE FLIGHT</div>
+            <div class="challenge-tag"><span class="blink-dot"></span> CITY RUN <span>·</span> 01:30</div>
+            <h1 id="welcome-title">FLY THE<br /><em>PIXEL CITY.</em></h1>
+            <p class="intro-copy">Collect 40 drops. Chain your combo. Your best run stays on this device.</p>
 
             <div class="connect-card">
-              <div class="connect-orb" aria-hidden="true"><span>⌁</span></div>
+              <div class="connect-orb" aria-hidden="true">⌁</div>
               <div class="connect-copy">
-                <h2>Fly with your controller</h2>
-                <p>Connect your SkyForge ESP32 to the laptop with a USB data cable.</p>
+                <h2>CONNECT YOUR CONTROLLER</h2>
+                <p>Plug the SkyForge ESP32 into your laptop with a USB data cable.</p>
               </div>
               <button class="primary-button" id="connect-button" type="button">
-                <span>Connect controller</span><span aria-hidden="true">↗</span>
+                <span>CONNECT ESP32</span><span aria-hidden="true">↗</span>
               </button>
-              <p class="compatibility" id="serial-compatibility">USB serial · Chrome or Edge · 115200 baud</p>
+              <p class="compatibility" id="serial-compatibility">USB SERIAL <span>·</span> CHROME / EDGE <span>·</span> 115200 BAUD</p>
             </div>
 
             <div class="fallback-row">
               <span class="fallback-rule"></span>
-              <span>NO CONTROLLER?</span>
+              <span>OR FLY WITHOUT IT</span>
               <span class="fallback-rule"></span>
             </div>
             <button class="secondary-button" id="keyboard-button" type="button">
               <span class="keyboard-icon" aria-hidden="true">⌘</span>
-              <span><b>Play with keyboard &amp; mouse</b><small>Ready instantly, no setup needed</small></span>
+              <span><b>KEYBOARD + MOUSE</b><small>Instant start · no setup</small></span>
               <span class="button-arrow" aria-hidden="true">→</span>
             </button>
             <p class="connection-message" id="connection-message" role="status" aria-live="polite"></p>
 
             <div class="welcome-footnote">
-              <span><i></i> RUNS LOCALLY IN YOUR BROWSER</span>
-              <span>v2.0 / SKYFORGE</span>
+              <span>40 DROPS <b>·</b> COMBO BONUS <b>·</b> LOCAL BEST</span>
+              <span>NO ACCOUNT NEEDED</span>
             </div>
           </div>
           <div class="welcome-side-note" aria-hidden="true">
-            <span>37°46′49.8″N</span><span>122°25′09.6″W</span>
+            <span>COMMON <b>+1 PX</b></span>
+            <span>RARE <b>+5 PX</b></span>
+            <span>EPIC <b>+25 PX</b></span>
           </div>
         </section>
 
-        <section class="flight-hud" id="flight-hud" hidden aria-label="Flight instruments">
-          <div class="instrument-stack">
-            <div class="instrument-card">
-              <span class="instrument-label">ALTITUDE</span>
-              <strong><span id="altitude-value">084</span><small>m</small></strong>
-            </div>
-            <div class="instrument-card">
-              <span class="instrument-label">AIRSPEED</span>
-              <strong><span id="speed-value">126</span><small>km/h</small></strong>
-            </div>
+        <section class="flight-hud" id="flight-hud" hidden aria-label="Flight challenge status">
+          <div class="flight-status" aria-live="polite">
+            <span class="status-dot" id="run-status-dot"></span>
+            <span class="status-mode" id="run-status-label">FLY</span>
+            <span class="status-divider">|</span>
+            <span class="status-score"><b id="score-value">0</b> <small>PX</small></span>
+            <span class="combo-badge" id="combo-value" hidden>×1.5</span>
+            <span class="status-divider">|</span>
+            <span class="status-collected"><b id="collected-value">0</b><small>/40</small></span>
+            <span class="status-divider">|</span>
+            <span class="status-time" id="time-value">1:30</span>
+            <span class="status-divider status-wide">|</span>
+            <span class="status-speed status-wide">SPD <b id="speed-value">0</b></span>
+            <span class="status-divider status-best" id="best-divider" hidden>|</span>
+            <span class="status-best" id="best-label" hidden>BEST <b id="best-value">0</b></span>
           </div>
-          <div class="heading-readout"><span>HEADING</span><b><span id="heading-value">000</span>°</b></div>
-          <div class="flight-controls" id="flight-controls">
-            <span class="control-mode" id="control-mode">USB CONTROLLER</span>
-            <span id="control-hint">Stick: bank &amp; pitch&nbsp; · &nbsp;Dial: throttle</span>
+
+          <div class="flight-instruments">
+            <span>ALT <b><span id="altitude-value">220</span><small>m</small></b></span>
+            <span>HDG <b><span id="heading-value">000</span>°</b></span>
           </div>
+
           <div class="flight-actions">
+            <button class="hud-button" id="help-button" type="button" aria-label="Show flight controls">? HELP</button>
             <button class="hud-button" id="pause-button" type="button" aria-label="Pause flight">Ⅱ</button>
-            <button class="hud-button" id="reset-button" type="button" aria-label="Reset flight">↻</button>
-            <button class="hud-button" id="exit-button" type="button" aria-label="Exit flight">×</button>
+            <button class="hud-button" id="reset-button" type="button" aria-label="Re-center aircraft" title="Re-center aircraft">↻</button>
+            <button class="hud-button" id="exit-button" type="button" aria-label="Exit flight">EXIT</button>
           </div>
+
+          <div class="control-guide" id="control-guide" hidden>
+            <span class="eyebrow">FLIGHT CONTROLS</span>
+            <p id="control-hint">W / S throttle <b>·</b> A / D bank <b>·</b> arrows pitch</p>
+            <p>SHIFT boost <b>·</b> ALT brake <b>·</b> R re-center <b>·</b> SPACE pause</p>
+          </div>
+
           <div class="pause-panel" id="pause-panel" hidden>
             <span class="eyebrow">AUTOPILOT ENGAGED</span>
-            <h2>Take a breath.</h2>
-            <p>Your plane is holding steady above the skyline.</p>
-            <button class="primary-button" id="resume-button" type="button">Resume flight <span>→</span></button>
+            <h2>PAUSE THE RUN</h2>
+            <p>Your flight timer holds while you take a breather.</p>
+            <button class="primary-button" id="resume-button" type="button">RESUME FLIGHT <span>→</span></button>
           </div>
+
           <div class="reticle" aria-hidden="true"><i></i><b></b><i></i></div>
+          <div class="collection-float" id="collection-float" aria-live="polite"></div>
+        </section>
+
+        <section class="results-overlay" id="results-panel" hidden aria-labelledby="results-title">
+          <article class="results-card">
+            <button class="results-close" id="results-exit-button" type="button" aria-label="Back to flight menu">×</button>
+            <div class="eyebrow"><span class="eyebrow-line"></span> RUN COMPLETE</div>
+            <h2 id="results-title">CITY FLIGHT</h2>
+            <div class="results-score"><b id="results-score">0</b><span>PX</span></div>
+            <div class="new-best" id="new-best-badge" hidden>NEW PERSONAL BEST!</div>
+            <div class="results-grid">
+              <div><b id="results-collected">0/40</b><span>DROPS</span></div>
+              <div><b id="results-combo">1×</b><span>BEST COMBO</span></div>
+              <div><b id="results-bonus">+0</b><span>TIME BONUS</span></div>
+            </div>
+            <p class="results-note">Your score is saved locally on this device.</p>
+            <div class="results-actions">
+              <button class="primary-button" id="fly-again-button" type="button">FLY AGAIN <span>→</span></button>
+              <button class="secondary-button" id="results-menu-button" type="button">BACK TO CONTROLS</button>
+            </div>
+          </article>
         </section>
       </main>
 
       <footer class="site-credit">
-        <span>CITY FLIGHT SIMULATOR</span>
+        <span>SKYFORGE FLIGHT SIMULATOR</span>
         <span>Flight experience adapted from <a href="https://github.com/srizzon/git-city" target="_blank" rel="noreferrer">Git City</a> by Samuel Rizzon · AGPL-3.0</span>
       </footer>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>

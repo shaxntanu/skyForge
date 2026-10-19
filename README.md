@@ -10,7 +10,7 @@ Open `SkyForge-Iteration-2.kicad_sch` and `SkyForge-Iteration-2.kicad_pcb` with 
 
 ## Flight simulator
 
-The standalone Vite and Three.js app is in [`git-city/skyforge-simulator`](git-city/skyforge-simulator/README.md). It generates an open city locally, with no GitHub user lookup or backend dependency. On launch it asks to connect the ESP32 over USB; keyboard and mouse controls are available if the controller or browser serial support is unavailable.
+The standalone Vite and Three.js app is in [`git-city/skyforge-simulator`](git-city/skyforge-simulator/README.md). It generates an open, dark pixel city locally, with no GitHub user lookup or backend dependency. Fly a 90-second run, collect 40 common, rare, and epic drops, chain combos, and beat the personal best saved on your device. On launch it asks to connect the ESP32 over USB; keyboard and mouse controls are available if the controller or browser serial support is unavailable.
 
 Run it locally:
 

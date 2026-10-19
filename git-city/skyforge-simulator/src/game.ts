@@ -7,6 +7,31 @@ export interface FlightReadout {
   altitude: number;
   speed: number;
   heading: number;
+  score: number;
+  collected: number;
+  combo: number;
+  bestCombo: number;
+  timeRemaining: number;
+}
+
+export interface FlightResult {
+  score: number;
+  bonus: number;
+  collected: number;
+  bestCombo: number;
+}
+
+type CollectibleTier = "common" | "rare" | "epic";
+
+interface Collectible {
+  x: number;
+  y: number;
+  z: number;
+  points: number;
+  radius: number;
+  tier: CollectibleTier;
+  meshIndex: number;
+  collected: boolean;
 }
 
 type KeyMap = Record<string, boolean>;
@@ -29,11 +54,19 @@ export class FlightGame {
   readonly canvas: HTMLCanvasElement;
   private readonly onReadout: (readout: FlightReadout) => void;
   private readonly onPause: (paused: boolean) => void;
+  private readonly onComplete: (result: FlightResult) => void;
+  private readonly onCollect: (earned: number, multiplier: number) => void;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(63, 1, 0.1, 8000);
   private readonly plane = new THREE.Group();
   private readonly propeller = new THREE.Group();
+  private readonly collectibleMeshes: Record<CollectibleTier, THREE.InstancedMesh | null> = {
+    common: null,
+    rare: null,
+    epic: null,
+  };
+  private readonly collectibles: Collectible[] = [];
   private readonly keys: KeyMap = {};
   private lastFrameTime = performance.now();
   private readonly tmpPosition = new THREE.Vector3();
@@ -53,11 +86,18 @@ export class FlightGame {
   private speed = 72;
   private verticalSpeed = 0;
   private heading = 0;
-  private altitude = 92;
+  private altitude = 220;
   private x = 0;
   private z = 0;
   private previousButtons = 0;
   private frame = 0;
+  private elapsed = 0;
+  private score = 0;
+  private collectedCount = 0;
+  private comboCount = 0;
+  private comboElapsed = 0;
+  private bestCombo = 1;
+  private finalized = false;
   private readonly onKeyDown = (event: KeyboardEvent) => this.handleKey(event, true);
   private readonly onKeyUp = (event: KeyboardEvent) => this.handleKey(event, false);
   private readonly onMouseMove = (event: MouseEvent) => this.handleMouseMove(event);
@@ -70,9 +110,13 @@ export class FlightGame {
     mount: HTMLElement,
     onReadout: (readout: FlightReadout) => void,
     onPause: (paused: boolean) => void,
+    onComplete: (result: FlightResult) => void,
+    onCollect: (earned: number, multiplier: number) => void,
   ) {
     this.onReadout = onReadout;
     this.onPause = onPause;
+    this.onComplete = onComplete;
+    this.onCollect = onCollect;
     this.canvas = document.createElement("canvas");
     this.canvas.className = "flight-canvas";
     this.canvas.setAttribute("aria-label", "Fly a plane over a low-poly city");
@@ -86,16 +130,17 @@ export class FlightGame {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.22;
-    this.renderer.setClearColor(0x98c6c5, 1);
-    this.scene.background = new THREE.Color(0x98c6c5);
-    this.scene.fog = new THREE.Fog(0x98c6c5, 850, 3800);
+    this.renderer.toneMappingExposure = 1.38;
+    this.renderer.setClearColor(0x10111a, 1);
+    this.scene.background = new THREE.Color(0x10111a);
+    this.scene.fog = new THREE.Fog(0x10111a, 950, 3900);
     this.camera.position.set(0, 110, -200);
     this.camera.lookAt(0, 80, 0);
 
     this.buildLighting();
     this.buildCity();
     this.buildSky();
+    this.buildCollectibles();
     this.buildPlane();
     this.resize();
     this.attachEvents();
@@ -103,26 +148,24 @@ export class FlightGame {
   }
 
   private buildLighting() {
-    this.scene.add(new THREE.HemisphereLight(0xe0f4ec, 0x354348, 2.2));
-    const sun = new THREE.DirectionalLight(0xffe2b4, 3.2);
-    sun.position.set(-280, 460, -160);
-    this.scene.add(sun);
-
-    const coolFill = new THREE.DirectionalLight(0x83d9df, 1.2);
-    coolFill.position.set(250, 140, 220);
-    this.scene.add(coolFill);
+    this.scene.add(new THREE.HemisphereLight(0xb0b9ff, 0x111019, 1.45));
+    const moon = new THREE.DirectionalLight(0x9fa8ff, 1.8);
+    moon.position.set(-320, 520, -220);
+    this.scene.add(moon);
+    const cityGlow = new THREE.DirectionalLight(0xffbc74, 0.52);
+    cityGlow.position.set(260, 180, 300);
+    this.scene.add(cityGlow);
   }
 
   private buildCity() {
     const citySize = 5040;
-    const half = citySize / 2;
     const count = 56;
     const step = citySize / count;
     const random = seededRandom(0x534b5946);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(citySize + 400, citySize + 400),
-      new THREE.MeshStandardMaterial({ color: 0x5d7773, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x13151a, roughness: 1 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.28;
@@ -130,7 +173,7 @@ export class FlightGame {
 
     const streetLines = count;
     const streetGeo = new THREE.BoxGeometry(1, 1, citySize + 110);
-    const streetMat = new THREE.MeshStandardMaterial({ color: 0x26383d, roughness: 0.96 });
+    const streetMat = new THREE.MeshStandardMaterial({ color: 0x24252c, roughness: 0.94, metalness: 0.08 });
     const eastWestRoads = new THREE.InstancedMesh(streetGeo, streetMat, streetLines);
     const northSouthRoads = new THREE.InstancedMesh(streetGeo, streetMat, streetLines);
     const roadMatrix = new THREE.Matrix4();
@@ -140,12 +183,14 @@ export class FlightGame {
     for (let i = 0; i < count; i += 1) {
       const lane = (i - (count - 1) / 2) * step;
       const width = i % 8 === 0 ? 24 : 13;
-      roadCenter.set(0, 0, lane);
+      // The two road grids cross. Keep their faces on separate levels to avoid
+      // coplanar depth fighting, which caused the thin flickering lines.
+      roadCenter.set(0, -0.04, lane);
       roadScale.set(citySize + 110, 0.05, width);
       roadMatrix.compose(roadCenter, noRotation, roadScale);
       eastWestRoads.setMatrixAt(i, roadMatrix);
 
-      roadCenter.set(lane, 0, 0);
+      roadCenter.set(lane, 0.04, 0);
       roadScale.set(width, 0.05, citySize + 110);
       roadMatrix.compose(roadCenter, noRotation, roadScale);
       northSouthRoads.setMatrixAt(i, roadMatrix);
@@ -154,43 +199,27 @@ export class FlightGame {
     northSouthRoads.instanceMatrix.needsUpdate = true;
     this.scene.add(eastWestRoads, northSouthRoads);
 
-    const dashGeo = new THREE.BoxGeometry(0.65, 0.04, 10);
-    const dashMat = new THREE.MeshBasicMaterial({ color: 0xcbbd95, transparent: true, opacity: 0.58 });
-    const dashesPerRoad = 28;
-    const dashCount = count * dashesPerRoad * 2;
-    const dashes = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
-    const dashPosition = new THREE.Vector3();
-    const dashScale = new THREE.Vector3(1, 1, 1);
-    let dashIndex = 0;
-    for (let road = 0; road < count; road += 1) {
-      const lane = (road - (count - 1) / 2) * step;
-      for (let dash = 0; dash < dashesPerRoad; dash += 1) {
-        const along = (dash - (dashesPerRoad - 1) / 2) * (citySize / dashesPerRoad);
-        dashPosition.set(lane, 0.08, along);
-        roadMatrix.compose(dashPosition, noRotation, dashScale);
-        dashes.setMatrixAt(dashIndex++, roadMatrix);
-
-        dashPosition.set(along, 0.08, lane);
-        roadMatrix.compose(dashPosition, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), dashScale);
-        dashes.setMatrixAt(dashIndex++, roadMatrix);
-      }
-    }
-    dashes.instanceMatrix.needsUpdate = true;
-    this.scene.add(dashes);
-
     const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
     const buildingMaterial = new THREE.MeshStandardMaterial({
-      roughness: 0.82,
-      metalness: 0.04,
-      vertexColors: false,
+      roughness: 0.74,
+      metalness: 0.12,
+      vertexColors: true,
     });
     const buildings = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, count * count);
+    const rooftops = new THREE.InstancedMesh(buildingGeometry, buildingMaterial, count * count);
+    const windowsMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const frontWindowGeometry = new THREE.BoxGeometry(2.5, 2.7, 0.45);
+    const sideWindowGeometry = new THREE.BoxGeometry(0.45, 2.7, 2.5);
+    const maxWindows = count * count * 28;
+    const frontWindows = new THREE.InstancedMesh(frontWindowGeometry, windowsMaterial, maxWindows);
+    const sideWindows = new THREE.InstancedMesh(sideWindowGeometry, windowsMaterial, maxWindows);
+    const windowColors = [0xffd36f, 0xb8d9ff, 0x91e8c5, 0xffa56c, 0xb8a7ff];
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const buildingQuaternion = new THREE.Quaternion();
     const color = new THREE.Color();
-    const palette = [0x879f9c, 0x778d92, 0x718c8c, 0x9aa39a, 0xb39a80, 0x647d82, 0x809291, 0xaeb3a5];
+    const palette = [0x29303b, 0x30303b, 0x26343a, 0x383340, 0x27303d, 0x34343d, 0x2d3940, 0x3a3434];
     const landmarks = [
       { x: 0, z: 0 },
       { x: 900, z: 630 },
@@ -198,58 +227,115 @@ export class FlightGame {
       { x: 1530, z: -1350 },
     ];
     let buildingIndex = 0;
+    let rooftopIndex = 0;
+    let frontWindowIndex = 0;
+    let sideWindowIndex = 0;
+    const windowQuaternion = new THREE.Quaternion();
+    const windowColor = new THREE.Color();
     for (let ix = 0; ix < count; ix += 1) {
       for (let iz = 0; iz < count; iz += 1) {
         const bx = (ix - (count - 1) / 2) * step;
         const bz = (iz - (count - 1) / 2) * step;
         if (landmarks.some((landmark) => Math.abs(bx - landmark.x) < 150 && Math.abs(bz - landmark.z) < 150)) continue;
 
-        const width = 20 + random() * 33;
-        const depth = 20 + random() * 32;
-        const height = 12 + Math.pow(random(), 1.75) * 82;
-        position.set(bx + (random() - 0.5) * 13, height / 2, bz + (random() - 0.5) * 13);
+        const width = 23 + random() * 30;
+        const depth = 23 + random() * 30;
+        const height = 15 + Math.pow(random(), 1.65) * 145;
+        const buildingX = bx + (random() - 0.5) * 11;
+        const buildingZ = bz + (random() - 0.5) * 11;
+        position.set(buildingX, height / 2, buildingZ);
         scale.set(width, height, depth);
         matrix.compose(position, buildingQuaternion, scale);
         buildings.setMatrixAt(buildingIndex, matrix);
         color.setHex(palette[Math.floor(random() * palette.length)]);
         buildings.setColorAt(buildingIndex, color);
+        if (height > 70 && random() > 0.24) {
+          position.set(buildingX, height + 3, buildingZ);
+          scale.set(width * (0.52 + random() * 0.26), 6, depth * (0.52 + random() * 0.26));
+          matrix.compose(position, buildingQuaternion, scale);
+          rooftops.setMatrixAt(rooftopIndex, matrix);
+          color.setHex(palette[Math.floor(random() * palette.length)]);
+          rooftops.setColorAt(rooftopIndex++, color);
+        }
+
+        const floors = Math.floor(height / 12);
+        const columnsX = Math.max(1, Math.floor(width / 9));
+        const columnsZ = Math.max(1, Math.floor(depth / 9));
+        const lightColor = windowColors[Math.floor(random() * windowColors.length)];
+        windowColor.setHex(lightColor);
+        for (let floor = 0; floor < floors; floor += 1) {
+          const windowY = 6 + floor * 10;
+          for (let column = 0; column < columnsX; column += 1) {
+            const windowX = buildingX + (column - (columnsX - 1) / 2) * 8;
+            if (random() > 0.42 && frontWindowIndex < maxWindows) {
+              position.set(windowX, windowY, buildingZ + depth / 2 + 0.28);
+              scale.set(1, 1, 1);
+              matrix.compose(position, windowQuaternion, scale);
+              frontWindows.setMatrixAt(frontWindowIndex, matrix);
+              frontWindows.setColorAt(frontWindowIndex++, windowColor);
+            }
+            if (random() > 0.42 && frontWindowIndex < maxWindows) {
+              position.set(windowX, windowY, buildingZ - depth / 2 - 0.28);
+              matrix.compose(position, windowQuaternion, scale);
+              frontWindows.setMatrixAt(frontWindowIndex, matrix);
+              frontWindows.setColorAt(frontWindowIndex++, windowColor);
+            }
+          }
+          for (let column = 0; column < columnsZ; column += 1) {
+            const windowZ = buildingZ + (column - (columnsZ - 1) / 2) * 8;
+            if (random() > 0.42 && sideWindowIndex < maxWindows) {
+              position.set(buildingX + width / 2 + 0.28, windowY, windowZ);
+              matrix.compose(position, windowQuaternion, scale);
+              sideWindows.setMatrixAt(sideWindowIndex, matrix);
+              sideWindows.setColorAt(sideWindowIndex++, windowColor);
+            }
+            if (random() > 0.42 && sideWindowIndex < maxWindows) {
+              position.set(buildingX - width / 2 - 0.28, windowY, windowZ);
+              matrix.compose(position, windowQuaternion, scale);
+              sideWindows.setMatrixAt(sideWindowIndex, matrix);
+              sideWindows.setColorAt(sideWindowIndex++, windowColor);
+            }
+          }
+        }
         buildingIndex += 1;
       }
     }
     buildings.count = buildingIndex;
+    rooftops.count = rooftopIndex;
+    frontWindows.count = frontWindowIndex;
+    sideWindows.count = sideWindowIndex;
     buildings.instanceMatrix.needsUpdate = true;
+    rooftops.instanceMatrix.needsUpdate = true;
+    frontWindows.instanceMatrix.needsUpdate = true;
+    sideWindows.instanceMatrix.needsUpdate = true;
     if (buildings.instanceColor) buildings.instanceColor.needsUpdate = true;
+    if (rooftops.instanceColor) rooftops.instanceColor.needsUpdate = true;
+    if (frontWindows.instanceColor) frontWindows.instanceColor.needsUpdate = true;
+    if (sideWindows.instanceColor) sideWindows.instanceColor.needsUpdate = true;
     buildings.computeBoundingSphere();
-    this.scene.add(buildings);
+    rooftops.computeBoundingSphere();
+    frontWindows.computeBoundingSphere();
+    sideWindows.computeBoundingSphere();
+    this.scene.add(buildings, rooftops, frontWindows, sideWindows);
 
-    this.addLandmark(0, 0, 150, 0x3f6f70, 0xd3b579);
-    this.addLandmark(900, 630, 194, 0x4f737b, 0x7ed5cf);
-    this.addLandmark(-1080, -850, 166, 0x7d675e, 0xf0bf88);
-    this.addLandmark(1530, -1350, 134, 0x5f7274, 0xa4cdbc);
-
-    const perimeter = new THREE.Mesh(
-      new THREE.BoxGeometry(citySize, 1.6, citySize),
-      new THREE.MeshBasicMaterial({ color: 0x688a82 }),
-    );
-    perimeter.position.set(0, -1.1, 0);
-    perimeter.scale.set(1, 1, 1);
-    perimeter.visible = false;
-    this.scene.add(perimeter);
-    void half;
+    this.addLandmark(0, 0, 150, 0x252b39, 0xc8e64a);
+    this.addLandmark(900, 630, 194, 0x29333d, 0x67dce5);
+    this.addLandmark(-1080, -850, 166, 0x392f3a, 0xffa56c);
+    this.addLandmark(1530, -1350, 134, 0x293138, 0xbd8cff);
   }
 
   private addLandmark(x: number, z: number, height: number, bodyColor: number, lightColor: number) {
     const group = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(48, height, 44),
-      new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.65, metalness: 0.1 }),
+      new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.74, metalness: 0.15 }),
     );
     body.position.y = height / 2;
     group.add(body);
 
     const crown = new THREE.Mesh(
       new THREE.BoxGeometry(30, 7, 28),
-      new THREE.MeshStandardMaterial({ color: lightColor, emissive: lightColor, emissiveIntensity: 0.24 }),
+      new THREE.MeshStandardMaterial({ color: lightColor, emissive: lightColor, emissiveIntensity: 0.62 }),
     );
     crown.position.y = height + 4;
     group.add(crown);
@@ -272,29 +358,181 @@ export class FlightGame {
   }
 
   private buildSky() {
-    const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(46, 24, 16),
-      new THREE.MeshBasicMaterial({ color: 0xffdaa1, fog: false }),
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(38, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xd6d3ff, fog: false, toneMapped: false }),
     );
-    sun.position.set(-900, 1250, 2100);
-    this.scene.add(sun);
+    moon.position.set(-1500, 1320, 2250);
+    this.scene.add(moon);
 
-    const cloudGeometry = new THREE.SphereGeometry(1, 7, 5);
-    const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xe1eeeb, transparent: true, opacity: 0.38, fog: false });
-    const clouds = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, 84);
-    const random = seededRandom(0x434c4f55);
+    const starGeometry = new THREE.OctahedronGeometry(1.5, 0);
+    const starMaterial = new THREE.MeshBasicMaterial({ color: 0xd4d7ff, fog: false, toneMapped: false });
+    const stars = new THREE.InstancedMesh(starGeometry, starMaterial, 900);
+    const random = seededRandom(0x53544152);
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const rotation = new THREE.Quaternion();
-    for (let i = 0; i < clouds.count; i += 1) {
-      position.set((random() - 0.5) * 4500, 250 + random() * 300, (random() - 0.5) * 4500);
-      scale.set(16 + random() * 28, 4 + random() * 8, 10 + random() * 24);
+    for (let i = 0; i < stars.count; i += 1) {
+      position.set((random() - 0.5) * 7600, 520 + random() * 1700, (random() - 0.5) * 7600);
+      scale.setScalar(0.7 + random() * 1.7);
       matrix.compose(position, rotation, scale);
-      clouds.setMatrixAt(i, matrix);
+      stars.setMatrixAt(i, matrix);
     }
-    clouds.instanceMatrix.needsUpdate = true;
-    this.scene.add(clouds);
+    stars.instanceMatrix.needsUpdate = true;
+    this.scene.add(stars);
+  }
+
+  private buildCollectibles() {
+    const plan: Array<{ tier: CollectibleTier; points: number; count: number; radius: number; size: number }> = [
+      { tier: "common", points: 1, count: 30, radius: 25, size: 8 },
+      { tier: "rare", points: 5, count: 8, radius: 32, size: 12 },
+      { tier: "epic", points: 25, count: 2, radius: 40, size: 17 },
+    ];
+    const tierColors: Record<CollectibleTier, number> = { common: 0xc8e64a, rare: 0x67dce5, epic: 0xffbf58 };
+    const random = seededRandom(0x47454d53);
+    const total = plan.reduce((sum, entry) => sum + entry.count, 0);
+    for (const entry of plan) {
+      // Instance matrices carry the per-tier size, so keep the shared geometry unit-sized.
+      const geometry = new THREE.OctahedronGeometry(1, 0);
+      const material = new THREE.MeshBasicMaterial({ color: tierColors[entry.tier], toneMapped: false });
+      const mesh = new THREE.InstancedMesh(geometry, material, entry.count);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.collectibleMeshes[entry.tier] = mesh;
+      this.scene.add(mesh);
+    }
+    const pointsByTier = Object.fromEntries(plan.map((entry) => [entry.tier, entry])) as Record<CollectibleTier, (typeof plan)[number]>;
+    const routeOrder = plan.flatMap((entry) => Array.from({ length: entry.count }, () => entry.tier));
+    for (let i = routeOrder.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [routeOrder[i], routeOrder[j]] = [routeOrder[j], routeOrder[i]];
+    }
+    const firstCommonIndex = routeOrder.indexOf("common");
+    [routeOrder[0], routeOrder[firstCommonIndex]] = [routeOrder[firstCommonIndex], routeOrder[0]];
+    const nextMeshIndex: Record<CollectibleTier, number> = { common: 0, rare: 0, epic: 0 };
+    for (let routeIndex = 0; routeIndex < routeOrder.length; routeIndex += 1) {
+      const tier = routeOrder[routeIndex];
+      const entry = pointsByTier[tier];
+      const t = routeIndex / total;
+      const angle = -Math.PI / 2 + t * Math.PI * 4;
+      const radius = 260 + t * 640 + (random() - 0.5) * 70;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const y = 165 + (routeIndex % 6) * 42 + random() * 15;
+      const item: Collectible = {
+        x,
+        y,
+        z,
+        points: entry.points,
+        radius: entry.radius,
+        tier,
+        meshIndex: nextMeshIndex[tier]++,
+        collected: false,
+      };
+      this.collectibles.push(item);
+      const mesh = this.collectibleMeshes[tier];
+      if (mesh) {
+        const size = entry.size;
+        const matrix = new THREE.Matrix4().compose(
+          new THREE.Vector3(x, y, z),
+          new THREE.Quaternion(),
+          new THREE.Vector3(size, size, size),
+        );
+        mesh.setMatrixAt(item.meshIndex, matrix);
+      }
+    }
+    for (const mesh of Object.values(this.collectibleMeshes)) {
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Put the first common pickup in the opening flight path for a welcoming start.
+    const first = this.collectibles[0];
+    if (first) {
+      first.x = 0;
+      first.y = 226;
+      first.z = 240;
+      const mesh = this.collectibleMeshes[first.tier];
+      if (mesh) {
+        const firstSize = pointsByTier[first.tier].size;
+        const matrix = new THREE.Matrix4().compose(
+          new THREE.Vector3(first.x, first.y, first.z),
+          new THREE.Quaternion(),
+          new THREE.Vector3(firstSize, firstSize, firstSize),
+        );
+        mesh.setMatrixAt(first.meshIndex, matrix);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+
+  private syncCollectibleInstances() {
+    for (const item of this.collectibles) {
+      if (item.collected) continue;
+      const mesh = this.collectibleMeshes[item.tier];
+      if (!mesh) continue;
+      const size = item.tier === "common" ? 8 : item.tier === "rare" ? 12 : 17;
+      const pulse = 1 + Math.sin(performance.now() * 0.003 + item.meshIndex) * 0.12;
+      this.tmpPosition.set(item.x, item.y, item.z);
+      const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), performance.now() * 0.0008);
+      mesh.setMatrixAt(item.meshIndex, new THREE.Matrix4().compose(this.tmpPosition, rotation, new THREE.Vector3(size * pulse, size * pulse, size * pulse)));
+    }
+    for (const mesh of Object.values(this.collectibleMeshes)) {
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  private buildCollectibleMatrices() {
+    const used: Record<CollectibleTier, number> = { common: 0, rare: 0, epic: 0 };
+    for (const item of this.collectibles) {
+      const mesh = this.collectibleMeshes[item.tier];
+      if (!mesh) continue;
+      item.meshIndex = used[item.tier]++;
+      const size = item.tier === "common" ? 8 : item.tier === "rare" ? 12 : 17;
+      const scale = item.collected ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(size, size, size);
+      const matrix = new THREE.Matrix4().compose(
+        new THREE.Vector3(item.x, item.y, item.z),
+        new THREE.Quaternion(),
+        scale,
+      );
+      mesh.setMatrixAt(item.meshIndex, matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  private checkCollectibles() {
+    const planePosition = new THREE.Vector3(this.x, this.altitude, this.z);
+    for (const item of this.collectibles) {
+      if (item.collected) continue;
+      const dx = this.x - item.x;
+      const dy = this.altitude - item.y;
+      const dz = this.z - item.z;
+      if (dx * dx + dy * dy + dz * dz > item.radius * item.radius) continue;
+
+      item.collected = true;
+      const mesh = this.collectibleMeshes[item.tier];
+      if (mesh) {
+        mesh.setMatrixAt(item.meshIndex, new THREE.Matrix4().compose(planePosition, new THREE.Quaternion(), new THREE.Vector3(0, 0, 0)));
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+      if (this.comboElapsed > 0 && this.comboElapsed <= 3) this.comboCount += 1;
+      else this.comboCount = 1;
+      this.comboElapsed = 0.001;
+      const multiplier = this.comboCount >= 4 ? 3 : this.comboCount === 3 ? 2 : this.comboCount === 2 ? 1.5 : 1;
+      const earned = Math.round(item.points * multiplier);
+      this.score += earned;
+      this.collectedCount += 1;
+      this.bestCombo = Math.max(this.bestCombo, multiplier);
+      this.onCollect(earned, multiplier);
+    }
+  }
+
+  private completeRun() {
+    if (this.finalized) return;
+    this.finalized = true;
+    this.active = false;
+    const remaining = Math.max(0, 90 - this.elapsed);
+    const bonus = Math.floor((this.score * 0.5 * remaining) / 90);
+    this.onComplete({ score: this.score + bonus, bonus, collected: this.collectedCount, bestCombo: this.bestCombo });
   }
 
   private buildPlane() {
@@ -436,6 +674,7 @@ export class FlightGame {
 
   setActive(active: boolean) {
     this.active = active;
+    this.lastFrameTime = performance.now();
     if (!active) {
       this.controllerInput = null;
       if (document.pointerLockElement === this.canvas) document.exitPointerLock();
@@ -460,13 +699,30 @@ export class FlightGame {
   reset() {
     this.x = 0;
     this.z = 0;
-    this.altitude = 92;
+    this.altitude = 220;
     this.heading = 0;
     this.speed = 72;
     this.verticalSpeed = 0;
     this.bank = 0;
     this.pitch = 0;
     this.keyboardThrottle = 0.54;
+  }
+
+  startRun() {
+    this.reset();
+    this.elapsed = 0;
+    this.score = 0;
+    this.collectedCount = 0;
+    this.comboCount = 0;
+    this.comboElapsed = 0;
+    this.bestCombo = 1;
+    this.finalized = false;
+    for (const item of this.collectibles) item.collected = false;
+    this.buildCollectibleMatrices();
+    this.lastFrameTime = performance.now();
+    if (this.paused) this.onPause(false);
+    this.paused = false;
+    this.active = true;
   }
 
   dispose() {
@@ -527,6 +783,8 @@ export class FlightGame {
     if (this.mode === "controller" && (pressed & 4) !== 0) this.reset();
 
     if (!this.paused && this.active) {
+      this.elapsed += delta;
+      if (this.comboCount > 0) this.comboElapsed += delta;
       const throttle = clamp(controls.throttle, 0, 1);
       const targetSpeed = 30 + throttle * 112;
       const speedMultiplier = controls.boost ? 1.25 : controls.brake ? 0.58 : 1;
@@ -547,7 +805,11 @@ export class FlightGame {
       if (this.x < -cityEdge) this.x += cityEdge * 2;
       if (this.z > cityEdge) this.z -= cityEdge * 2;
       if (this.z < -cityEdge) this.z += cityEdge * 2;
+      this.checkCollectibles();
+      if (this.elapsed >= 90) this.completeRun();
     }
+
+    this.syncCollectibleInstances();
 
     this.plane.position.set(this.x, this.altitude, this.z);
     this.plane.rotation.set(-this.pitch, this.heading, -this.bank);
@@ -567,6 +829,13 @@ export class FlightGame {
         altitude: this.altitude,
         speed: this.speed * 3.6,
         heading: ((THREE.MathUtils.radToDeg(this.heading) % 360) + 360) % 360,
+        score: this.score,
+        collected: this.collectedCount,
+        combo: this.comboElapsed <= 3
+          ? this.comboCount >= 4 ? 3 : this.comboCount === 3 ? 2 : this.comboCount === 2 ? 1.5 : 1
+          : 1,
+        bestCombo: this.bestCombo,
+        timeRemaining: Math.max(0, 90 - this.elapsed),
       });
     }
   };
