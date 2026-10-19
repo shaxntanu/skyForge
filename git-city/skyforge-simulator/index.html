@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101a1c" />
+    <meta
+      name="description"
+      content="Take the SkyForge ESP32 flight controller for a spin above a procedural open-world city."
+    />
+    <title>SkyForge — City Flight</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="world" aria-label="Procedural city flight simulator"></div>
+
+      <header class="topbar">
+        <a class="wordmark" href="#home" aria-label="SkyForge home">
+          <span class="mark" aria-hidden="true"><i></i><b></b><i></i></span>
+          <span>SKYFORGE<span class="wordmark-sub">FLIGHT LAB</span></span>
+        </a>
+        <div class="connection-pill" id="connection-pill">
+          <span class="connection-dot"></span>
+          <span id="connection-label">CONTROLLER NOT CONNECTED</span>
+        </div>
+        <button class="icon-button" id="menu-button" type="button" aria-label="Flight menu" title="Flight menu">
+          <span></span><span></span>
+        </button>
+      </header>
+
+      <main>
+        <section class="welcome" id="welcome-panel" aria-labelledby="welcome-title">
+          <div class="welcome-card">
+            <div class="eyebrow"><span class="eyebrow-line"></span> SKYFORGE / OPEN AIRSPACE</div>
+            <h1 id="welcome-title">The whole city<br /><em>is your runway.</em></h1>
+            <p class="intro-copy">
+              No accounts. No map to download. Just a plane, a new skyline, and the controls you choose.
+            </p>
+
+            <div class="connect-card">
+              <div class="connect-orb" aria-hidden="true"><span>⌁</span></div>
+              <div class="connect-copy">
+                <h2>Fly with your controller</h2>
+                <p>Connect your SkyForge ESP32 to the laptop with a USB data cable.</p>
+              </div>
+              <button class="primary-button" id="connect-button" type="button">
+                <span>Connect controller</span><span aria-hidden="true">↗</span>
+              </button>
+              <p class="compatibility" id="serial-compatibility">USB serial · Chrome or Edge · 115200 baud</p>
+            </div>
+
+            <div class="fallback-row">
+              <span class="fallback-rule"></span>
+              <span>NO CONTROLLER?</span>
+              <span class="fallback-rule"></span>
+            </div>
+            <button class="secondary-button" id="keyboard-button" type="button">
+              <span class="keyboard-icon" aria-hidden="true">⌘</span>
+              <span><b>Play with keyboard &amp; mouse</b><small>Ready instantly, no setup needed</small></span>
+              <span class="button-arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="connection-message" id="connection-message" role="status" aria-live="polite"></p>
+
+            <div class="welcome-footnote">
+              <span><i></i> RUNS LOCALLY IN YOUR BROWSER</span>
+              <span>v2.0 / SKYFORGE</span>
+            </div>
+          </div>
+          <div class="welcome-side-note" aria-hidden="true">
+            <span>37°46′49.8″N</span><span>122°25′09.6″W</span>
+          </div>
+        </section>
+
+        <section class="flight-hud" id="flight-hud" hidden aria-label="Flight instruments">
+          <div class="instrument-stack">
+            <div class="instrument-card">
+              <span class="instrument-label">ALTITUDE</span>
+              <strong><span id="altitude-value">084</span><small>m</small></strong>
+            </div>
+            <div class="instrument-card">
+              <span class="instrument-label">AIRSPEED</span>
+              <strong><span id="speed-value">126</span><small>km/h</small></strong>
+            </div>
+          </div>
+          <div class="heading-readout"><span>HEADING</span><b><span id="heading-value">000</span>°</b></div>
+          <div class="flight-controls" id="flight-controls">
+            <span class="control-mode" id="control-mode">USB CONTROLLER</span>
+            <span id="control-hint">Stick: bank &amp; pitch&nbsp; · &nbsp;Dial: throttle</span>
+          </div>
+          <div class="flight-actions">
+            <button class="hud-button" id="pause-button" type="button" aria-label="Pause flight">Ⅱ</button>
+            <button class="hud-button" id="reset-button" type="button" aria-label="Reset flight">↻</button>
+            <button class="hud-button" id="exit-button" type="button" aria-label="Exit flight">×</button>
+          </div>
+          <div class="pause-panel" id="pause-panel" hidden>
+            <span class="eyebrow">AUTOPILOT ENGAGED</span>
+            <h2>Take a breath.</h2>
+            <p>Your plane is holding steady above the skyline.</p>
+            <button class="primary-button" id="resume-button" type="button">Resume flight <span>→</span></button>
+          </div>
+          <div class="reticle" aria-hidden="true"><i></i><b></b><i></i></div>
+        </section>
+      </main>
+
+      <footer class="site-credit">
+        <span>CITY FLIGHT SIMULATOR</span>
+        <span>Flight experience adapted from <a href="https://github.com/srizzon/git-city" target="_blank" rel="noreferrer">Git City</a> by Samuel Rizzon · AGPL-3.0</span>
+      </footer>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
